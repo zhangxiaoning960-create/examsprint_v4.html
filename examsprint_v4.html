@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ExamSprint v2 · 中四優等生學習系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .recall-masked .must-mem {
+      background-color: #1e293b !important;
+      color: transparent !important;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s ease;
+    }
+    .recall-masked .must-mem * {
+      color: transparent !important;
+    }
+    .recall-masked .must-mem:active,
+    .recall-masked .must-mem.revealed {
+      background-color: #ffe4e6 !important;
+      color: #be123c !important;
+    }
+    .recall-masked .must-mem.revealed * {
+      color: inherit !important;
+    }
+    .key-term-red { color: #e11d48; font-weight: 800; }
+    .key-term-blue { color: #2563eb; font-weight: 800; }
+    .key-term-amber { color: #d97706; font-weight: 800; }
+    .key-term-emerald { color: #059669; font-weight: 800; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* 柔和自訂滾動條，方便清楚辨識可滑動章節欄 */
+    .chapter-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .chapter-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .chapter-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .chapter-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- 頂部應用欄 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-sm">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-black text-base shadow">
+          ES
+        </div>
+        <div class="min-w-0">
+          <h1 id="appTitle" class="text-sm sm:text-base font-extrabold text-slate-900 truncate">ExamSprint v2 · 優等生</h1>
+          <p id="appSubtitle" class="text-[11px] text-slate-500 font-medium truncate">HKDSE S4 全科複習與電子課本</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="liveClock" class="hidden sm:inline-block text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg"></span>
+        <button type="button" onclick="toggleLanguage()" id="langToggleBtn"
+          class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition">
+          🌐 中文 / EN
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 pt-4 pb-24">
+    <!-- 分頁 1：總覽與科目 -->
+    <section id="tab-Dashboard" class="space-y-4"></section>
+
+    <!-- 分頁 2：任務與口述評定 -->
+    <section id="tab-Tasks" class="hidden space-y-4"></section>
+
+    <!-- 分頁 3：計畫表 -->
+    <section id="tab-Planner" class="hidden space-y-4"></section>
+
+    <!-- 分頁 4：答疑聊天 -->
+    <section id="tab-Chat" class="hidden space-y-4"></section>
+  </main>
+
+  <!-- 底部導航欄 -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-2 shadow-lg">
+    <div class="max-w-5xl mx-auto grid grid-cols-4 gap-1">
+      <button type="button" onclick="switchTab('Dashboard')" id="nav-Dashboard" class="nav-btn py-1.5 px-2 rounded-xl flex flex-col items-center gap-0.5 text-indigo-600 bg-indigo-50 font-extrabold text-[11px]">
+        <span class="text-base leading-none">🏠</span>
+        <span data-i18n="navHome">首頁</span>
+      </button>
+      <button type="button" onclick="switchTab('Tasks')" id="nav-Tasks" class="nav-btn py-1.5 px-2 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-bold text-[11px]">
+        <span class="text-base leading-none">🎯</span>
+        <span data-i18n="navTasks">重點評定</span>
+      </button>
+      <button type="button" onclick="switchTab('Planner')" id="nav-Planner" class="nav-btn py-1.5 px-2 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-bold text-[11px]">
+        <span class="text-base leading-none">📅</span>
+        <span data-i18n="navPlanner">計畫表</span>
+      </button>
+      <button type="button" onclick="switchTab('Chat')" id="nav-Chat" class="nav-btn py-1.5 px-2 rounded-xl flex flex-col items-center gap-0.5 text-slate-500 font-bold text-[11px]">
+        <span class="text-base leading-none">💬</span>
+        <span data-i18n="navChat">答疑</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 電子課本全屏覆蓋層 -->
+  <div id="ebookOverlay" class="hidden fixed inset-0 z-40 bg-slate-50 flex flex-col">
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+      <button type="button" onclick="closeEbookViewer()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+        ← 返回
+      </button>
+      <div id="ebookHeaderTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">📖 電子課本</div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <label class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">
+          ➕ 匯入外掛文件
+          <input type="file" accept="application/pdf" multiple class="hidden" onchange="handleVaultUpload(event)">
+        </label>
+        <button type="button" onclick="openExternalVaultPage(true)" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">
+          📖 顯示電子書
+        </button>
+      </div>
+    </div>
+    <div id="ebookContentContainer" class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-6xl w-full mx-auto"></div>
+  </div>
+
+  <!-- AI 筆記第二頁覆蓋層 -->
+  <div id="aiNoteOverlay" class="hidden fixed inset-0 z-50 bg-slate-50 flex flex-col">
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+      <button type="button" onclick="closeAiNotePage()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+        ← 返回
+      </button>
+      <div id="aiNoteHeaderTitle" class="text-xs sm:text-sm font-extrabold text-slate-800 truncate">📘 我的筆記 · 重點整理</div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="toggleAiNoteLang()" id="aiNoteLangBtn" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-extrabold">
+          🌐 中文 / EN
+        </button>
+        <button type="button" onclick="toggleAiRecallMask()" id="aiMaskToggleBtn" class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold">
+          👁️ 遮蔽自測
+        </button>
+      </div>
+    </div>
+    <div id="aiNoteContentContainer" class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-4xl w-full mx-auto"></div>
+  </div>
+
+  <!-- 外掛文件庫覆蓋層 (IndexedDB 本地離線庫) -->
+  <div id="vaultOverlay" class="hidden fixed inset-0 z-50 bg-slate-50 flex flex-col">
+    <div class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+      <button type="button" onclick="closeExternalVaultPage()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold">
+        ← 返回
+      </button>
+      <div class="text-xs sm:text-sm font-extrabold text-emerald-800 truncate">📦 本地離線外掛文件庫</div>
+      <label class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">
+        ➕ 匯入 PDF
+        <input type="file" accept="application/pdf" multiple class="hidden" onchange="handleVaultUpload(event)">
+      </label>
+    </div>
+    <div id="vaultContentContainer" class="flex-1 overflow-y-auto p-3 sm:p-5 max-w-5xl w-full mx-auto space-y-4"></div>
+  </div>
+
+  <!-- Toast 提示訊息 -->
+  <div id="toastBox" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl transition"></div>
+
+  <script>
+    // =========================================================================
+    // 1. PDF.js Worker 設定與預設狀態
+    // =========================================================================
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'examsprint_v2_active_physics_full_v3';
+
+    const DEFAULT_STATE = {
+      lang: 'zh',
+      activeTab: 'Dashboard',
+      taskSubjectId: 'phy',
+      plannerView: 'week',
+      aiVectorCards: [],
+      aiDeepNotes: {},
+      chatMessages: [
+        { role: 'bot', text: '你好！我是 ExamSprint 學習助教。有關物理 Ch.5 Motion、公式推導或任何科目問題，都可以直接問我！' }
+      ],
+      subjects: [
+        {
+          id: 'phy',
+          name: '物理 Physics',
+          short: '物理',
+          color: 'indigo',
+          edition: 'Active Physics Book 2 · Force & Motion',
+          chapters: [
+            {
+              title: '5 Motion (運動)',
+              pages: 'p.2–69',
+              done: false,
+              summary: '距離與位移、速率與速度、加速度、s–t 與 v–t 運動圖像、勻加速四條方程及自由落體運動。',
+              formula: 'v = u + at  |  s = ut + ½at²  |  v² = u² + 2as',
+              mustMem: [
+                '位移 (Displacement) 為矢量，有方向；距離 (Distance) 為標量，無方向。',
+                'v–t 圖的斜率 = 加速度 (a)；圖像與時間軸之間的有號面積 = 總位移 (s)。',
+                '自由落體最高點瞬時速度 v = 0，但加速度仍為向下 g ≈ 9.81 m s⁻²。'
+              ]
+            },
+            {
+              title: '6 Force (力)',
+              pages: 'p.70–127',
+              done: false,
+              summary: '牛頓第一、第二、第三定律、自由體圖（FBD）、摩擦力與升降機視重問題。',
+              formula: 'F_net = ma  |  W = mg',
+              mustMem: [
+                '牛頓第三定律：作用力與反作用力大小相等、方向相反，作用於不同物體上。',
+                '列方程 F_net = ma 前必須先設定正方向並畫出自由體圖。'
+              ]
+            },
+            {
+              title: '7 More about Force (進階力學)',
+              pages: 'p.128–185',
+              done: false,
+              summary: '連接體系統、力的合成與分解、斜面運動及力矩（Turning effect of a force）。',
+              formula: 'Moment = F × d⊥  |  F_∥ = mg sinθ',
+              mustMem: [
+                '平衡條件：淨力為零 (ΣF = 0) 且淨力矩為零 (ΣM = 0)。'
+              ]
+            },
+            {
+              title: '8 Work, Energy and Power (功、能量與功率)',
+              pages: 'p.186–233',
+              done: false,
+              summary: '機械功、動能、重力勢能、機械能守恆定律與功率。',
+              formula: 'W = Fs cosθ  |  KE = ½mv²  |  PE = mgh  |  P = W/t = Fv',
+              mustMem: [
+                '無摩擦與空氣阻力時，系統總機械能守恆：KE₁ + PE₁ = KE₂ + PE₂。'
+              ]
+            },
+            {
+              title: '9 Momentum (動量)',
+              pages: 'p.234–273',
+              done: false,
+              summary: '線動量、衝力、彈性與非彈性碰撞、動量守恆定律。',
+              formula: 'p = mv  |  F_avg = Δp / Δt',
+              mustMem: [
+                '當系統淨外力為零時，總動量守恆：m₁u₁ + m₂u₂ = m₁v₁ + m₂v₂。'
+              ]
+            },
+            {
+              title: '10 Projectile Motion (拋體運動)',
+              pages: 'p.274–307',
+              done: false,
+              summary: '水平與鉛直方向獨立運動分析、斜拋射程與最高點高度。',
+              formula: 'x = (u cosθ)t  |  y = (u sinθ)t − ½gt²',
+              mustMem: [
+                '水平方向匀速直線運動 (a_x = 0)；鉛直方向受重力勻加速 (a_y = −g)。'
+              ]
+            },
+            {
+              title: '11 Uniform Circular Motion (匀速圓周運動)',
+              pages: 'p.308–343',
+              done: false,
+              summary: '角速度、向心加速度與向心力來源分析。',
+              formula: 'v = ωr  |  a_c = v²/r = ω²r  |  F_c = mv²/r',
+              mustMem: [
+                '向心力始終指向圓心，與速度方向垂直，故對物體不做功。'
+              ]
+            },
+            {
+              title: '12 Gravitation (萬有引力)',
+              pages: 'p.344–364',
+              done: false,
+              summary: '牛頓萬有引力定律、重力場強度與衛星軌道運動。',
+              formula: 'F = GMm / r²  |  g = GM / r²',
+              mustMem: [
+                '衛星繞行星作圓周運動時，萬有引力提供所需的向心力。'
+              ]
+            }
+          ]
+        },
+        {
+          id: 'eng',
+          name: '英文 English',
+          short: '英文',
+          color: 'sky',
+          edition: 'HKDSE S4 Core',
+          chapters: [
+            {
+              title: 'Unit 1 · Reading Skills',
+              pages: 'p.4–28',
+              done: false,
+              summary: 'Skimming, scanning, referencing pronouns and inferring tone in argumentative texts.',
+              formula: 'PEEL = Point + Evidence + Explanation + Link',
+              mustMem: ['引用原文時避免整句抄錄，須學會 Paraphrase（同義改寫）。']
+            },
+            {
+              title: 'Unit 2 · Formal Writing',
+              pages: 'p.29–58',
+              done: false,
+              summary: 'Letter to the Editor, Proposal 與正式語氣轉換技巧。',
+              formula: 'Formal Tone: Avoid contractions (don\'t → do not)',
+              mustMem: ['每段首句寫出清晰 Topic Sentence，結尾呼應立場。']
+            }
+          ]
+        },
+        {
+          id: 'math',
+          name: '數學 Mathematics',
+          short: '數學',
+          color: 'emerald',
+          edition: 'HKDSE S4 Compulsory',
+          chapters: [
+            {
+              title: 'Ch.1 · Quadratic Equations',
+              pages: 'p.1–42',
+              done: false,
+              summary: '二次方程求根公式、判別式與根與係數的關係。',
+              formula: 'Δ = b² − 4ac  |  α + β = −b/a  |  αβ = c/a',
+              mustMem: ['Δ > 0 有兩個相異實根；Δ = 0 有重根；Δ < 0 無實根。']
+            },
+            {
+              title: 'Ch.2 · Functions & Graphs',
+              pages: 'p.43–88',
+              done: false,
+              summary: '函數定義、配方法求頂點及圖像平移變換。',
+              formula: 'y = a(x − h)² + k  ⇒  頂點 (h, k)',
+              mustMem: ['a > 0 開口向上（有最小值）；a < 0 開口向下（有最大值）。']
+            }
+          ]
+        },
+        {
+          id: 'econ',
+          name: '經濟 Economics',
+          short: '經濟',
+          color: 'amber',
+          edition: 'HKDSE S4',
+          chapters: [
+            {
+              title: 'Ch.1 · Scarcity & Opportunity Cost',
+              pages: 'p.2–34',
+              done: false,
+              summary: '稀缺性、選擇與機會成本的概念及判斷。',
+              formula: 'Opportunity Cost = Highest-valued option forgone',
+              mustMem: ['沉沒成本（Sunk cost）不會影響目前的機會成本決策。']
+            }
+          ]
+        },
+        {
+          id: 'ict',
+          name: '電腦 ICT',
+          short: '電腦',
+          color: 'violet',
+          edition: 'HKDSE S4',
+          chapters: [
+            {
+              title: 'Ch.1 · Information Processing',
+              pages: 'p.1–36',
+              done: false,
+              summary: '數據與資訊的分別、進制轉換與二進制表示法。',
+              formula: '1 Byte = 8 bits  |  1 KiB = 1024 Bytes',
+              mustMem: ['區分 Validation（數據驗證）與 Verification（數據核對）。']
+            }
+          ]
+        },
+        {
+          id: 'cs',
+          name: '公社 Citizenship',
+          short: '公社',
+          color: 'rose',
+          edition: 'HKDSE S4',
+          chapters: [
+            {
+              title: '主題一 · 一國兩制下的香港',
+              pages: 'p.1–40',
+              done: false,
+              summary: '《憲法》與《基本法》的關係及香港的憲制地位。',
+              formula: '憲法是母法，基本法是子法',
+              mustMem: ['作答題目須緊扣資料，並使用準確的憲制與法治術語。']
+            }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let ebookState = { subId: 'phy', chIdx: 0 };
+    let aiNoteState = { subId: 'phy', chIdx: null, masked: false, lang: 'both' };
+    let vaultPdfDoc = null;
+    let vaultPdfPage = 1;
+    let vaultPdfExpandAll = false;
+    let vaultPdfFullscreen = false;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        return { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...parsed };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function updateClock() {
+      const el = document.getElementById('liveClock');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    // =========================================================================
+    // 2. 語言切換與底部導航
+    // =========================================================================
+    function toggleLanguage() {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      saveState();
+      applyLanguage();
+      switchTab(state.activeTab || 'Dashboard');
+    }
+
+    function applyLanguage() {
+      const isEn = state.lang === 'en';
+      const title = document.getElementById('appTitle');
+      const sub = document.getElementById('appSubtitle');
+      const btn = document.getElementById('langToggleBtn');
+      if (title) title.textContent = isEn ? 'ExamSprint v2 · Honor Student' : 'ExamSprint v2 · 優等生';
+      if (sub) sub.textContent = isEn ? 'HKDSE S4 Revision & E-Book' : 'HKDSE S4 全科複習與電子課本';
+      if (btn) btn.textContent = isEn ? '🌐 EN / 中文' : '🌐 中文 / EN';
+
+      const labels = {
+        navHome: isEn ? 'Home' : '首頁',
+        navTasks: isEn ? 'Tasks' : '重點評定',
+        navPlanner: isEn ? 'Planner' : '計畫表',
+        navChat: isEn ? 'Q&A' : '答疑'
+      };
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (labels[key]) el.textContent = labels[key];
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      ['Dashboard', 'Tasks', 'Planner', 'Chat'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+        if (nav) {
+          if (t === tab) {
+            nav.classList.add('text-indigo-600', 'bg-indigo-50', 'font-extrabold');
+            nav.classList.remove('text-slate-500', 'font-bold');
+          } else {
+            nav.classList.remove('text-indigo-600', 'bg-indigo-50', 'font-extrabold');
+            nav.classList.add('text-slate-500', 'font-bold');
+          }
+        }
+      });
+
+      if (tab === 'Dashboard') renderDashboard();
+      if (tab === 'Tasks') renderTasksTab();
+      if (tab === 'Planner') renderPlannerTab();
+      if (tab === 'Chat') renderChatTab();
+    }
+
+    // =========================================================================
+    // 3. 分頁 1：總覽與科目儀表板
+    // =========================================================================
+    function renderDashboard() {
+      const container = document.getElementById('tab-Dashboard');
+      let totalCh = 0;
+      let doneCh = 0;
+      state.subjects.forEach(s => {
+        totalCh += s.chapters.length;
+        doneCh += s.chapters.filter(c => c.done).length;
+      });
+      const pct = totalCh ? Math.round((doneCh / totalCh) * 100) : 0;
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-br from-indigo-600 to-violet-600 rounded-2xl p-4 sm:p-5 text-white shadow-md space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-black">今日焦點 · 中四全科複習進度</h2>
+              <p class="text-xs text-indigo-100 mt-0.5">已完成 ${doneCh} / ${totalCh} 章節（${pct}%）</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="px-2.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold cursor-pointer">
+                ➕ 匯入外掛文件
+                <input type="file" accept="application/pdf" multiple class="hidden" onchange="handleVaultUpload(event)">
+              </label>
+              <button type="button" onclick="openExternalVaultPage(true)"
+                class="px-2.5 py-1.5 rounded-xl bg-white text-indigo-700 text-xs font-extrabold shadow-sm">
+                📖 顯示電子書
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/25 overflow-hidden">
+            <div class="h-full bg-white rounded-full transition-all" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${state.subjects.map(sub => {
+            const sDone = sub.chapters.filter(c => c.done).length;
+            const sTotal = sub.chapters.length;
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-black text-slate-900">${sub.name}</h3>
+                    <p class="text-[11px] text-slate-500 font-semibold">${sub.edition} · ${sDone}/${sTotal} 章</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold">${sTotal} 章</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="openAiNotePage('${sub.id}')"
+                    class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition">
+                    ✨ AI 筆記
+                  </button>
+                  <button type="button" onclick="openEbookViewer('${sub.id}', 0)"
+                    class="py-2 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-extrabold transition">
+                    📖 電子課本
+                  </button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    // =========================================================================
+    // 4. 電子課本檢視器（完整章節欄 + 可滑動瀏覽）
+    // =========================================================================
+    function openEbookViewer(subId, chIdx = 0) {
+      ebookState = { subId, chIdx };
+      document.getElementById('ebookOverlay').classList.remove('hidden');
+      renderEbookViewer();
+    }
+
+    function jumpToEbookChapter(subId, chIdx) {
+      openEbookViewer(subId, chIdx);
+    }
+
+    function closeEbookViewer() {
+      document.getElementById('ebookOverlay').classList.add('hidden');
+    }
+
+    function stepEbookPage(delta) {
+      const sub = state.subjects.find(s => s.id === ebookState.subId);
+      if (!sub) return;
+      const next = ebookState.chIdx + delta;
+      if (next < 0 || next >= sub.chapters.length) return;
+      ebookState.chIdx = next;
+      renderEbookViewer();
+    }
+
+    function toggleChapterDone(subId, chIdx) {
+      const sub = state.subjects.find(s => s.id === subId);
+      if (!sub || !sub.chapters[chIdx]) return;
+      sub.chapters[chIdx].done = !sub.chapters[chIdx].done;
+      saveState();
+      renderEbookViewer();
+      if (state.activeTab === 'Dashboard') renderDashboard();
+    }
+
+    function renderEbookViewer() {
+      const sub = state.subjects.find(s => s.id === ebookState.subId) || state.subjects[0];
+      const ch = sub.chapters[ebookState.chIdx] || sub.chapters[0];
+      document.getElementById('ebookHeaderTitle').textContent = `📖 ${sub.short} · ${ch.title}`;
+
+      const container = document.getElementById('ebookContentContainer');
+      container.innerHTML = `
+        <div class="flex flex-col md:flex-row gap-4">
+          <!-- 完整章節欄：手機版可橫向滑動，平板/桌面版固定於左側並可上下滑動 -->
+          <aside class="md:w-72 shrink-0 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2 px-1">
+              <span class="text-xs font-extrabold text-slate-800">📑 完整章節目錄</span>
+              <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">共 ${sub.chapters.length} 章</span>
+            </div>
+            <div class="flex md:flex-col gap-2 overflow-x-auto md:overflow-x-visible md:overflow-y-auto md:max-h-[calc(100vh-170px)] chapter-scroll pb-1 md:pb-0 md:pr-1">
+              ${sub.chapters.map((c, idx) => `
+                <button type="button" onclick="jumpToEbookChapter('${sub.id}', ${idx})"
+                  class="text-left px-3 py-2.5 rounded-xl border transition shrink-0 md:shrink flex items-center justify-between gap-2 whitespace-nowrap md:whitespace-normal ${idx === ebookState.chIdx ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-800 border-slate-200'}">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold">${c.title}</div>
+                    <div class="text-[10px] mt-0.5 ${idx === ebookState.chIdx ? 'text-indigo-100' : 'text-slate-500'}">${c.pages}</div>
+                  </div>
+                  <span class="text-xs shrink-0">${c.done ? '✅' : '○'}</span>
+                </button>`).join('')}
+            </div>
+          </aside>
+
+          <!-- 右側課本主內容 -->
+          <div class="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="inline-block px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-extrabold mb-1">${sub.edition} · ${ch.pages}</span>
+                <h2 class="text-base sm:text-lg font-black text-slate-900">${ch.title}</h2>
+              </div>
+              <button type="button" onclick="toggleChapterDone('${sub.id}', ${ebookState.chIdx})"
+                class="px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 ${ch.done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
+                ${ch.done ? '✅ 已完成' : '○ 標記完成'}
+              </button>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-extrabold text-slate-800">📖 原書正文精講 / Core Summary</div>
+              <p class="text-xs text-slate-700 leading-relaxed">${ch.summary}</p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 space-y-1.5">
+              <div class="text-xs font-extrabold text-indigo-800">🧮 核心公式 / Key Formula</div>
+              <div class="text-xs sm:text-sm font-mono font-extrabold text-blue-700">${highlightMemoryText(ch.formula)}</div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200/80 space-y-2">
+              <div class="text-xs font-extrabold text-rose-700">📌 必背重點 / Must Memorize</div>
+              <ul class="space-y-1.5 text-xs leading-relaxed">
+                ${(ch.mustMem || []).map(m => `<li class="text-rose-700 font-semibold">• ${highlightMemoryText(m)}</li>`).join('')}
+              </ul>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="stepEbookPage(-1)" ${ebookState.chIdx <= 0 ? 'disabled' : ''}
+                class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold disabled:opacity-40">
+                ◀ 上一章
+              </button>
+              <button type="button" onclick="openAiNotePage('${sub.id}', ${ebookState.chIdx})"
+                class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold">
+                ✨ 本章 AI 筆記
+              </button>
+              <button type="button" onclick="stepEbookPage(1)" ${ebookState.chIdx >= sub.chapters.length - 1 ? 'disabled' : ''}
+                class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold disabled:opacity-40">
+                下一章 ▶
+              </button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 5. AI 筆記第二頁（獨立彙整必背紅字、中英雙語與矢量卡片調用）
+    // =========================================================================
+    function openAiNotePage(subId, chIdx = null) {
+      aiNoteState = { subId, chIdx, masked: false, lang: state.lang === 'en' ? 'en' : 'both' };
+      const sub = state.subjects.find(s => s.id === subId);
+      document.getElementById('aiNoteHeaderTitle').textContent = `📘 ${sub ? sub.name : ''} · 我的筆記 / Study Notes`;
+      updateAiNoteHeaderBtns();
+      document.getElementById('aiNoteOverlay').classList.remove('hidden');
+      renderAiNotePage();
+    }
+
+    function updateAiNoteHeaderBtns() {
+      const langBtn = document.getElementById('aiNoteLangBtn');
+      const maskBtn = document.getElementById('aiMaskToggleBtn');
+      if (langBtn) {
+        langBtn.textContent = aiNoteState.lang === 'zh' ? '🌐 中文' : aiNoteState.lang === 'en' ? '🌐 EN' : '🌐 雙語';
+      }
+      if (maskBtn) {
+        maskBtn.textContent = aiNoteState.masked
+          ? (aiNoteState.lang === 'en' ? '🔓 Show' : '🔓 顯示紅字')
+          : (aiNoteState.lang === 'en' ? '👁️ Mask' : '👁️ 遮蔽自測');
+      }
+    }
+
+    function toggleAiNoteLang() {
+      const order = ['both', 'zh', 'en'];
+      const idx = order.indexOf(aiNoteState.lang || 'both');
+      aiNoteState.lang = order[(idx + 1) % order.length];
+      updateAiNoteHeaderBtns();
+      renderAiNotePage();
+    }
+
+    function closeAiNotePage() {
+      document.getElementById('aiNoteOverlay').classList.add('hidden');
+    }
+
+    function toggleAiRecallMask() {
+      aiNoteState.masked = !aiNoteState.masked;
+      updateAiNoteHeaderBtns();
+      renderAiNotePage();
+    }
+
+    async function renderAiNotePage() {
+      const container = document.getElementById('aiNoteContentContainer');
+      const sub = state.subjects.find(s => s.id === aiNoteState.subId);
+      if (!sub) return;
+      const list = aiNoteState.chIdx !== null ? [sub.chapters[aiNoteState.chIdx]] : sub.chapters;
+      const langMode = aiNoteState.lang || 'both';
+      const showZh = langMode === 'both' || langMode === 'zh';
+      const showEn = langMode === 'both' || langMode === 'en';
+      const t = (zh, en) => (showZh && showEn ? `${zh} · ${en}` : showEn ? en : zh);
+
+      const chapterNavHtml = `
+        <div class="sticky top-0 z-10 bg-slate-50/95 backdrop-blur pt-1 pb-2.5">
+          <div class="flex items-center justify-between gap-2 mb-2 px-0.5">
+            <span class="text-[11px] font-bold tracking-wide text-slate-500 uppercase">${t('章節目錄', 'Chapters')}</span>
+            <span class="text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-full">${t(`共 ${sub.chapters.length} 章`, `${sub.chapters.length} ch.`)}</span>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto chapter-scroll pb-1">
+            <button type="button" onclick="aiNoteState.chIdx=null; renderAiNotePage();"
+              class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 border transition ${aiNoteState.chIdx === null ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'}">
+              ${t('全部章節', 'All')}
+            </button>
+            ${sub.chapters.map((c, idx) => `
+              <button type="button" onclick="aiNoteState.chIdx=${idx}; renderAiNotePage();"
+                class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 border transition ${aiNoteState.chIdx === idx ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'}">
+                ${c.title}
+              </button>`).join('')}
+          </div>
+        </div>`;
+
+      let vectorCardsHtml = '';
+      try {
+        const savedVectors = (state.aiVectorCards || []).slice().reverse();
+        if (savedVectors.length) {
+          vectorCardsHtml = `
+            <section class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between px-0.5">
+                <h3 class="text-xs font-extrabold text-slate-700 tracking-wide">🧩 ${t('外掛電子書矢量筆記', 'Vector Notes')}</h3>
+                <span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">${savedVectors.length} ${showEn && !showZh ? 'pg' : '頁'}</span>
+              </div>
+              <div class="grid grid-cols-1 gap-3">
+                ${savedVectors.map((vc, idx) => `
+                  <article class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        ${showZh ? `<div class="text-xs font-extrabold text-slate-900 truncate">${vc.titleZh}</div>` : ''}
+                        ${showEn ? `<div class="text-[11px] font-medium text-slate-500 truncate mt-0.5">${vc.titleEn}</div>` : ''}
+                      </div>
+                      <button type="button" onclick="removeAiVectorCard(${savedVectors.length - 1 - idx})"
+                        class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-[11px] font-bold shrink-0 transition">
+                        ✕ ${t('移除', 'Remove')}
+                      </button>
+                    </div>
+                    <div class="rounded-xl overflow-hidden border border-slate-200/80 bg-slate-50">
+                      ${vc.svgData}
+                    </div>
+                    <div class="grid grid-cols-1 ${showZh && showEn ? 'sm:grid-cols-2' : ''} gap-2.5 text-[11px] leading-relaxed">
+                      ${showZh ? `
+                      <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-100 text-rose-700 font-semibold must-mem" onclick="this.classList.toggle('revealed')">
+                        <span class="block text-[10px] font-bold text-rose-500 mb-0.5">中文重點</span>
+                        ${highlightMemoryText(vc.noteZh)}
+                      </div>` : ''}
+                      ${showEn ? `
+                      <div class="p-2.5 rounded-xl bg-sky-50/70 border border-sky-100 text-blue-700 font-semibold must-mem" onclick="this.classList.toggle('revealed')">
+                        <span class="block text-[10px] font-bold text-sky-600 mb-0.5">EN Note</span>
+                        ${highlightMemoryText(vc.noteEn)}
+                      </div>` : ''}
+                    </div>
+                  </article>`).join('')}
+              </div>
+            </section>`;
+        }
+      } catch (e) {}
+
+      container.innerHTML = `
+        <div class="${aiNoteState.masked ? 'recall-masked' : ''} space-y-5 pb-6">
+          ${chapterNavHtml}
+
+          <section class="space-y-4">
+            ${list.map((ch, i) => {
+              const realIdx = aiNoteState.chIdx !== null ? aiNoteState.chIdx : i;
+              const noteKey = `${sub.id}_${realIdx}`;
+              const cachedNote = (state.aiDeepNotes && state.aiDeepNotes[noteKey]) ? state.aiDeepNotes[noteKey] : '';
+              return `
+              <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                <!-- 1. 章節標題列 -->
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-50/60">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="inline-block w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                      <span class="text-[10px] font-bold text-slate-500 tracking-wide">${sub.edition} · ${ch.pages}</span>
+                    </div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">${ch.title}</h3>
+                  </div>
+                  <button type="button" onclick="closeAiNotePage(); jumpToEbookChapter('${sub.id}', ${realIdx})"
+                    class="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-[11px] font-bold shrink-0 transition shadow-xs">
+                    📖 ${t('原書', 'Book')}
+                  </button>
+                </div>
+
+                <!-- 2. 主內容分層 -->
+                <div class="p-4 sm:p-5 space-y-4">
+                  <!-- 核心公式 -->
+                  <div class="space-y-1.5">
+                    <div class="text-[11px] font-bold text-blue-600 tracking-wide">${t('核心公式', 'Key Formula')}</div>
+                    <div class="text-xs sm:text-sm font-mono font-extrabold text-blue-700 bg-indigo-50/70 px-3.5 py-2.5 rounded-xl border border-indigo-100/80 overflow-x-auto">
+                      ${highlightMemoryText(ch.formula)}
+                    </div>
+                  </div>
+
+                  <!-- 必背重點 -->
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[11px] font-bold text-rose-600 tracking-wide">${t('必背重點', 'Must Memorize')}</span>
+                      <span class="text-[10px] text-slate-400">${aiNoteState.masked ? t('點擊黑條顯示', 'Tap to reveal') : t(`共 ${(ch.mustMem || []).length} 條`, `${(ch.mustMem || []).length} items`)}</span>
+                    </div>
+                    <ul class="space-y-2">
+                      ${(ch.mustMem || []).map((m, mIdx) => `
+                        <li class="flex items-start gap-2.5 text-xs text-rose-700 leading-relaxed bg-rose-50/60 border border-rose-100/90 px-3 py-2.5 rounded-xl must-mem" onclick="this.classList.toggle('revealed')">
+                          <span class="w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">${mIdx + 1}</span>
+                          <span class="font-semibold text-rose-700">${highlightMemoryText(m)}</span>
+                        </li>`).join('')}
+                    </ul>
+                  </div>
+
+                  <!-- 深度重點解析 -->
+                  <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold text-emerald-700 tracking-wide">${t('重點解析', 'Study Notes')}</span>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="generateGeminiChapterNote('${sub.id}', ${realIdx}, 'zh')"
+                          class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition ${showZh ? '' : 'hidden'}">
+                          ${(state.aiDeepNotes && state.aiDeepNotes[`${sub.id}_${realIdx}_zh`]) ? '重整中文' : '中文筆記'}
+                        </button>
+                        <button type="button" onclick="generateGeminiChapterNote('${sub.id}', ${realIdx}, 'en')"
+                          class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold transition ${showEn ? '' : 'hidden'}">
+                          ${(state.aiDeepNotes && state.aiDeepNotes[`${sub.id}_${realIdx}_en`]) ? 'Refresh EN' : 'EN Notes'}
+                        </button>
+                      </div>
+                    </div>
+                    ${renderChapterStudyNotesBox(sub.id, realIdx, showZh, showEn)}
+                  </div>
+                </div>
+              </article>`;
+            }).join('')}
+          </section>
+
+          ${vectorCardsHtml}
+        </div>`;
+    }
+
+    function renderChapterStudyNotesBox(subId, chIdx, showZh, showEn) {
+      const notes = state.aiDeepNotes || {};
+      const zhText = notes[`${subId}_${chIdx}_zh`] || notes[`${subId}_${chIdx}`] || '';
+      const enText = notes[`${subId}_${chIdx}_en`] || '';
+      const hasZh = showZh && !!zhText;
+      const hasEn = showEn && !!enText;
+
+      if (!hasZh && !hasEn) {
+        return `<div id="geminiResult-${subId}_${chIdx}" class="hidden p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap"></div>`;
+      }
+
+      return `
+        <div id="geminiResult-${subId}_${chIdx}" class="grid grid-cols-1 ${hasZh && hasEn ? 'sm:grid-cols-2' : ''} gap-2.5">
+          ${hasZh ? `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed space-y-1">
+              <div class="text-[10px] font-extrabold text-slate-500 mb-1">中文重點</div>
+              ${formatStudyNoteHtml(zhText)}
+            </div>` : ''}
+          ${hasEn ? `
+            <div class="p-3.5 rounded-xl bg-sky-50/50 border border-sky-200/80 text-xs text-slate-700 leading-relaxed space-y-1">
+              <div class="text-[10px] font-extrabold text-sky-700 mb-1">English Study Notes</div>
+              ${formatStudyNoteHtml(enText)}
+            </div>` : ''}
+        </div>`;
+    }
+
+    function highlightMemoryText(text) {
+      let html = String(text || '');
+      const rules = [
+        { re: /(守恆|公式|定律|相等|相反|垂直|獨立|最高點|瞬時速度|加速度|位移|動量|向心力|conservation|law|equal|opposite|perpendicular|acceleration|displacement|momentum|centripetal)/gi, cls: 'key-term-red' },
+        { re: /(v\s*=|s\s*=|F_net|PE|KE|Δp|GMm|ωr|sinθ|cosθ)/g, cls: 'key-term-blue' },
+        { re: /(注意|易錯|陷阱|例外|不可|避免|切忌|前提|條件|note|trap|mistake|avoid|condition|exception)/gi, cls: 'key-term-amber' },
+        { re: /(口訣|結論|重點|核心|總結|mnemonic|key|summary|takeaway)/gi, cls: 'key-term-emerald' }
+      ];
+      rules.forEach(({ re, cls }) => {
+        html = html.replace(re, m => `<span class="${cls}">${m}</span>`);
+      });
+      return html;
+    }
+
+    function formatStudyNoteHtml(rawText) {
+      return String(rawText || '')
+        .split('\n')
+        .map(line => {
+          const trimmed = line.trim();
+          if (!trimmed) return '';
+          if (/^[1-4]\.\s*(核心概念|必背公式|考試易錯點|記憶口訣|Core Concepts|Key Formulas|Exam Traps|Memory Tips)/i.test(trimmed)) {
+            return `<div class="font-extrabold text-amber-700 mt-1.5">${highlightMemoryText(trimmed)}</div>`;
+          }
+          return `<div>${highlightMemoryText(trimmed)}</div>`;
+        })
+        .filter(Boolean)
+        .join('');
+    }
+
+    async function generateGeminiChapterNote(subId, chIdx, targetLang = 'zh') {
+      const sub = state.subjects.find(s => s.id === subId);
+      const ch = sub && sub.chapters[chIdx];
+      if (!sub || !ch) return;
+
+      const isEn = targetLang === 'en';
+      const noteKey = `${subId}_${chIdx}_${isEn ? 'en' : 'zh'}`;
+      const out = document.getElementById(`geminiResult-${subId}_${chIdx}`);
+      if (out) {
+        out.classList.remove('hidden');
+        out.innerHTML = `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">${isEn ? 'Organizing English study notes…' : '正在整理當節重點，請稍候…'}</div>`;
+      }
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const prompt = isEn
+        ? `You are a HKDSE Form 4 (S4) student. Write clean, concise, handwritten-style study notes in pure English (no Markdown symbols like **, #, ---) for "${sub.name}", chapter "${ch.title}" (${ch.pages}):
+1. Core Concepts
+2. Key Formulas & Conditions
+3. Exam Traps
+4. Memory Tips
+Textbook summary: ${ch.summary}
+Formulas: ${ch.formula}`
+        : `你是香港 HKDSE 中四（S4）學生，請用自然、簡潔、像手寫筆記一樣的語氣整理科目「${sub.name}」章節「${ch.title}」（範圍：${ch.pages}）的重點，使用繁體中文（專有名詞附英文），不要使用 Markdown 符號（不要 **、#、---）：
+1. 核心概念
+2. 必背公式與條件
+3. 考試易錯點
+4. 記憶口訣
+課本摘要參考：${ch.summary}
+公式參考：${ch.formula}`;
+
+      try {
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawText) {
+          const text = cleanAiNoteText(rawText);
+          if (!state.aiDeepNotes) state.aiDeepNotes = {};
+          state.aiDeepNotes[noteKey] = text;
+          saveState();
+          renderAiNotePage();
+          showToast(isEn ? '✅ English notes saved' : '✅ 中文筆記已整理並保存');
+        } else {
+          if (out) out.innerHTML = `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">${isEn ? 'Unable to generate notes right now.' : '暫時無法整理，請稍後再試。'}</div>`;
+        }
+      } catch (err) {
+        if (out) out.innerHTML = `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">${isEn ? 'Network error. Please try again.' : '連線失敗，請確認網路狀態後再試。'}</div>`;
+      }
+    }
+
+    function cleanAiNoteText(raw) {
+      return String(raw || '')
+        .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, ''))
+        .replace(/^#{1,6}\s*/gm, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/^[\s]*[-*•—]{1,3}\s+/gm, '· ')
+        .replace(/^[\s]*>+\s*/gm, '')
+        .replace(/^[\s]*[-=_]{3,}[\s]*$/gm, '')
+        .replace(/【([^】]+)】/g, '$1')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    function removeAiVectorCard(idx) {
+      if (!state.aiVectorCards) return;
+      state.aiVectorCards.splice(idx, 1);
+      saveState();
+      renderAiNotePage();
+      showToast('已移除該張矢量筆記 / Vector note removed');
+    }
+
+    async function convertCurrentVaultPageToVectorNote() {
+      if (!vaultPdfDoc) {
+        showToast('請先點選「📖 顯示電子書」載入 PDF 頁面');
+        return;
+      }
+      try {
+        const page = await vaultPdfDoc.getPage(vaultPdfPage);
+        const viewport = page.getViewport({ scale: 1.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const pngData = canvas.toDataURL('image/png', 0.85);
+        const svgData = `<svg viewBox="0 0 ${Math.round(viewport.width)} ${Math.round(viewport.height)}" class="w-full h-auto block" xmlns="http://www.w3.org/2000/svg">
+          <image href="${pngData}" width="${Math.round(viewport.width)}" height="${Math.round(viewport.height)}" />
+        </svg>`;
+
+        if (!state.aiVectorCards) state.aiVectorCards = [];
+        state.aiVectorCards.push({
+          titleZh: `外掛電子書 · 第 ${vaultPdfPage} 頁（矢量）`,
+          titleEn: `Imported E-Book · Page ${vaultPdfPage} (Vector SVG)`,
+          noteZh: `已從本地 PDF 第 ${vaultPdfPage} 頁轉換為 SVG 矢量圖，點擊遮蔽可進行重點自測。`,
+          noteEn: `Converted from local PDF page ${vaultPdfPage} into SVG vector format. Tap to reveal during self-test.`,
+          svgData,
+          createdAt: Date.now()
+        });
+        saveState();
+        showToast(`✅ 第 ${vaultPdfPage} 頁已轉為矢量並送入 AI 筆記 / Sent to AI Notes`);
+      } catch (err) {
+        showToast('轉換失敗，請再試一次 / Conversion failed');
+      }
+    }
+
+    // =========================================================================
+    // 6. 統一離線外掛文件庫（IndexedDB）
+    // =========================================================================
+    function openPdfVaultDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('ExamSprintVaultDB', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('files')) {
+            db.createObjectStore('files', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function listVaultFiles() {
+      const db = await openPdfVaultDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function handleVaultUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const db = await openPdfVaultDb();
+      for (const file of files) {
+        const buffer = await file.arrayBuffer();
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put({
+          id: `${file.name}_${file.size}`,
+          name: file.name,
+          size: file.size,
+          data: buffer,
+          addedAt: Date.now()
+        });
+      }
+      e.target.value = '';
+      showToast(`✅ 已匯入 ${files.length} 份 PDF 至本地離線庫，可點「📖 顯示電子書」逐頁瀏覽`);
+      if (!document.getElementById('vaultOverlay').classList.contains('hidden')) {
+        renderVaultList();
+      }
+    }
+
+    async function openExternalVaultPage(autoOpenLatest = false) {
+      document.getElementById('vaultOverlay').classList.remove('hidden');
+      await renderVaultList();
+      if (autoOpenLatest) {
+        const files = await listVaultFiles();
+        if (files.length) {
+          const latest = files.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))[0];
+          openVaultPdf(latest.id);
+        }
+      }
+    }
+
+    function closeExternalVaultPage() {
+      document.getElementById('vaultOverlay').classList.add('hidden');
+      vaultPdfDoc = null;
+      vaultPdfFullscreen = false;
+    }
+
+    async function renderVaultList() {
+      const container = document.getElementById('vaultContentContainer');
+      const files = await listVaultFiles();
+      if (!files.length) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2 shadow-sm">
+            <div class="text-3xl">📦</div>
+            <div class="text-sm font-extrabold text-slate-800">本地離線庫尚未有文件</div>
+            <p class="text-xs text-slate-500">點擊右上角「➕ 匯入 PDF」即可將原書 PDF 保存在本機離線瀏覽。</p>
+          </div>`;
+        return;
+      }
+      container.innerHTML = `
+        <div class="space-y-2">
+          ${files.map(f => `
+            <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2 shadow-sm">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-slate-900 truncate">${f.name}</div>
+                <div class="text-[11px] text-slate-500">${(f.size / 1024 / 1024).toFixed(2)} MB · 已離線保存</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openVaultPdf('${f.id.replace(/'/g, "\\'")}')"
+                  class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold">
+                  📖 顯示電子書
+                </button>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div id="vaultPdfStage" class="space-y-3"></div>`;
+    }
+
+    async function openVaultPdf(id) {
+      const files = await listVaultFiles();
+      const target = files.find(f => f.id === id);
+      if (!target || !window.pdfjsLib) return;
+      const stage = document.getElementById('vaultPdfStage');
+      if (stage) stage.innerHTML = `<div class="text-xs text-slate-500 p-4 text-center">正在解析 PDF…</div>`;
+      vaultPdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(target.data) }).promise;
+      vaultPdfPage = 1;
+      vaultPdfExpandAll = false;
+      renderVaultPdfStage();
+    }
+
+    async function renderVaultPdfStage() {
+      const stage = document.getElementById('vaultPdfStage');
+      if (!stage || !vaultPdfDoc) return;
+      const total = vaultPdfDoc.numPages;
+      stage.innerHTML = `
+        <div class="${vaultPdfFullscreen ? 'fixed inset-0 z-[70] bg-slate-900 p-3 overflow-y-auto' : 'bg-white rounded-2xl border border-slate-200 p-3 shadow-sm'} space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-2 rounded-xl">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="stepVaultPdf(-1)" ${vaultPdfPage <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-white border text-xs font-bold disabled:opacity-40">◀</button>
+              <span class="text-xs font-extrabold text-slate-700">${vaultPdfPage} / ${total}</span>
+              <button type="button" onclick="stepVaultPdf(1)" ${vaultPdfPage >= total ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-white border text-xs font-bold disabled:opacity-40">▶</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="convertCurrentVaultPageToVectorNote()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+                🧩 轉矢量送 AI 筆記 / To AI Notes
+              </button>
+              <button type="button" onclick="vaultPdfExpandAll=!vaultPdfExpandAll; renderVaultPdfStage();" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+                ${vaultPdfExpandAll ? '📄 單頁模式' : '📜 展開全部'}
+              </button>
+              <button type="button" onclick="vaultPdfFullscreen=!vaultPdfFullscreen; renderVaultPdfStage();" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-bold">
+                ${vaultPdfFullscreen ? '✕ 退出全屏' : '⛶ 全屏顯示'}
+              </button>
+            </div>
+          </div>
+          <div id="vaultCanvasHost" class="space-y-3 flex flex-col items-center"></div>
+        </div>`;
+
+      const host = document.getElementById('vaultCanvasHost');
+      const pagesToRender = vaultPdfExpandAll ? Array.from({ length: total }, (_, i) => i + 1) : [vaultPdfPage];
+      for (const pNum of pagesToRender) {
+        const page = await vaultPdfDoc.getPage(pNum);
+        const viewport = page.getViewport({ scale: 1.35 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.className = 'w-full h-auto rounded-lg border border-slate-200 bg-white shadow-sm';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        host.appendChild(canvas);
+      }
+    }
+
+    function stepVaultPdf(delta) {
+      if (!vaultPdfDoc) return;
+      const next = vaultPdfPage + delta;
+      if (next < 1 || next > vaultPdfDoc.numPages) return;
+      vaultPdfPage = next;
+      vaultPdfExpandAll = false;
+      renderVaultPdfStage();
+    }
+
+    // =========================================================================
+    // 7. 分頁 2：重點評定（完整可滑動科目與章節欄）
+    // =========================================================================
+    function renderTasksTab() {
+      const container = document.getElementById('tab-Tasks');
+      const sub = state.subjects.find(s => s.id === state.taskSubjectId) || state.subjects[0];
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-extrabold text-slate-900">🎯 重點知識口述評定</h2>
+          <div class="flex gap-2 overflow-x-auto chapter-scroll pb-1">
+            ${state.subjects.map(s => `
+              <button type="button" onclick="state.taskSubjectId='${s.id}'; renderTasksTab();"
+                class="px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 ${s.id === sub.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                ${s.short}
+              </button>`).join('')}
+          </div>
+          <div class="space-y-2.5 max-h-[60vh] overflow-y-auto chapter-scroll pr-1">
+            ${sub.chapters.map((ch, idx) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${ch.title}</div>
+                  <div class="text-[11px] text-slate-500 truncate mt-0.5">${ch.summary}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="jumpToEbookChapter('${sub.id}', ${idx})"
+                    class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold">
+                    📖 看課本
+                  </button>
+                  <button type="button" onclick="openAiNotePage('${sub.id}', ${idx})"
+                    class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold">
+                    ✨ 自測
+                  </button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 8. 分頁 3：計畫表（日/周/月視圖）
+    // =========================================================================
+    function renderPlannerTab() {
+      const container = document.getElementById('tab-Planner');
+      const items = [
+        { day: '週一', task: '物理 Ch.5 Motion · 矢量圖解與 v–t 圖練習', status: '已完成' },
+        { day: '週二', task: '數學 Ch.2 · 二次函數頂點式與平移', status: '進行中' },
+        { day: '週三', task: '英文 Unit 2 · Formal Writing PEEL 結構', status: '待開始' },
+        { day: '週四', task: '物理 Ch.6 Force · 牛頓第二定律與自由體圖', status: '待開始' }
+      ];
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">📅 HKDSE S4 讀書計畫表</h2>
+            <div class="flex gap-1">
+              ${['day', 'week', 'month'].map(v => `
+                <button type="button" onclick="state.plannerView='${v}'; renderPlannerTab();"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${state.plannerView === v ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                  ${v === 'day' ? '日' : v === 'week' ? '周' : '月'}
+                </button>`).join('')}
+            </div>
+          </div>
+          <div class="space-y-2">
+            ${items.map(it => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="inline-block text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-1.5">${it.day}</span>
+                  <span class="text-xs font-bold text-slate-800">${it.task}</span>
+                </div>
+                <span class="text-[10px] font-extrabold shrink-0 ${it.status === '已完成' ? 'text-emerald-600' : 'text-amber-600'}">${it.status}</span>
+              </div>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // 9. 分頁 4：答疑聊天
+    // =========================================================================
+    function renderChatTab() {
+      const container = document.getElementById('tab-Chat');
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col gap-3 min-h-[380px]">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">💬 功課答疑</h2>
+            <a href="https://wa.me/" target="_blank" rel="noopener"
+              class="px-3 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-extrabold">
+              WhatsApp 聯絡老師
+            </a>
+          </div>
+          <div id="chatLog" class="flex-1 space-y-2 overflow-y-auto max-h-72 pr-1">
+            ${state.chatMessages.map(m => `
+              <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[85%] px-3 py-2 rounded-2xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'}">
+                  ${m.text}
+                </div>
+              </div>`).join('')}
+          </div>
+          <form onsubmit="sendChatMessage(event)" class="flex gap-2">
+            <input id="chatInput" type="text" placeholder="輸入你的問題，例如：v-t 圖面積代表什麼？"
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">
+              發送
+            </button>
+          </form>
+        </div>`;
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = (input.value || '').trim();
+      if (!text) return;
+      state.chatMessages.push({ role: 'user', text });
+      let reply = '好問題！建議先打開對應科目的「📖 電子課本」查看原書公式，再用「✨ AI 筆記」遮蔽紅字自測一次。';
+      if (text.includes('v-t') || text.includes('面積') || text.includes('物理')) {
+        reply = '物理提示：v–t 圖的斜率等於加速度 (a)，圖像與時間軸之間的有號面積等於總位移 (s)。在 t 軸下方的面積代表負位移。';
+      }
+      state.chatMessages.push({ role: 'bot', text: reply });
+      saveState();
+      renderChatTab();
+    }
+
+    // 啟動初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      applyLanguage();
+      updateClock();
+      setInterval(updateClock, 1000);
+      switchTab(state.activeTab || 'Dashboard');
+    });
+  </script>
+</body>
+</html>
